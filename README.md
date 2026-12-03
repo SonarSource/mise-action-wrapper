@@ -22,8 +22,8 @@ Inputs use the same names as [`step-security/mise-action`](https://github.com/st
 `with:` block written for it works here, apart from the inputs listed under [Not supported](#not-supported).
 
 The point of this wrapper is its S3 cache, keyed on the runner OS, the mise version, the mise configuration files,
-`mise_toml`, `mise_env` (and its `mise.<env>.toml` files), `tool_versions`, `install`, `install_args`, `plugins` and the `bootstrap*` inputs. Jobs that install
-different tool sets from the same configuration get different keys without setting `cache_key_prefix`.
+`mise_toml`, `mise_env` (and its `mise.<env>.toml` files), `tool_versions`, `install`, `install_args`, `plugins` and the
+`bootstrap*` inputs. Jobs that install different tool sets from the same configuration get different keys without setting `cache_key_prefix`.
 Restore keys never cross mise versions: tools installed by another mise version can be listed as installed
 while their binaries are missing from `PATH`. `step-security/mise-action` is always called with `cache: false`.
 
