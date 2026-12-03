@@ -53,9 +53,16 @@ inputs:
     description: "The log level to use for the action"
     required: false
     default: "info"
+  mise_env:
+    description: "The mise environment(s) to use, such as \"ci\" or \"ci,linux\". The action exports it as MISE_ENV (overriding any existing value), so the cache key, `mise install`, and later steps in the job all load the same `mise.<env>.toml` configs."
+    required: false
   mise_toml:
     description: "If present, this value will be written to the mise.toml file"
     required: false
+  monorepo:
+    description: "Automatically pass `--monorepo` to `mise install` when the mise configuration has `monorepo.config_roots`. Set to false to opt out."
+    required: false
+    default: "true"
   persist_github_token:
     description: "If true, export MISE_GITHUB_TOKEN to later steps of the job so they can call the GitHub API authenticated."
     required: false
@@ -104,11 +111,20 @@ inputs:
   auto_update:
     description: "Not supported by the wrapper: The wrapper pins the mise version."
     required: false
+  cache_max_age_days:
+    description: "Not supported by the wrapper: Upstream caching is always disabled."
+    required: false
   cache_key:
     description: "Not supported by the wrapper: The wrapper builds its own S3 cache key; use cache_key_prefix."
     required: false
+  cache_restore_retry_budget:
+    description: "Not supported by the wrapper: Upstream caching is always disabled."
+    required: false
   cache_save:
     description: "Not supported by the wrapper: The wrapper always saves its S3 cache."
+    required: false
+  cache_save_retry_budget:
+    description: "Not supported by the wrapper: Upstream caching is always disabled."
     required: false
   cache_save_post:
     description: "Not supported by the wrapper: The wrapper always saves its S3 cache in the post step."
@@ -159,6 +175,9 @@ runs:
         IN_CACHE: ${{ inputs.cache }}
         IN_AUTO_UPDATE: ${{ inputs.auto_update }}
         IN_CACHE_KEY: ${{ inputs.cache_key }}
+        IN_CACHE_MAX_AGE_DAYS: ${{ inputs.cache_max_age_days }}
+        IN_CACHE_RESTORE_RETRY_BUDGET: ${{ inputs.cache_restore_retry_budget }}
+        IN_CACHE_SAVE_RETRY_BUDGET: ${{ inputs.cache_save_retry_budget }}
         IN_CACHE_SAVE: ${{ inputs.cache_save }}
         IN_CACHE_SAVE_POST: ${{ inputs.cache_save_post }}
         IN_INSTALL_DIR: ${{ inputs.install_dir }}
@@ -185,6 +204,9 @@ runs:
         fi
         reject auto_update "$IN_AUTO_UPDATE" "is not supported: the wrapper pins the mise version."
         reject cache_key "$IN_CACHE_KEY" "is not supported: the wrapper builds its own S3 cache key; use cache_key_prefix."
+        reject cache_max_age_days "$IN_CACHE_MAX_AGE_DAYS" "is not supported: upstream caching is always disabled; the wrapper manages its own S3 cache."
+        reject cache_restore_retry_budget "$IN_CACHE_RESTORE_RETRY_BUDGET" "is not supported: upstream caching is always disabled; the wrapper manages its own S3 cache."
+        reject cache_save_retry_budget "$IN_CACHE_SAVE_RETRY_BUDGET" "is not supported: upstream caching is always disabled; the wrapper manages its own S3 cache."
         reject cache_save "$IN_CACHE_SAVE" "is not supported: the wrapper always saves its S3 cache."
         reject cache_save_post "$IN_CACHE_SAVE_POST" "is not supported: the wrapper always saves its S3 cache in the post step."
         reject install_dir "$IN_INSTALL_DIR" "is not supported: deprecated upstream."
@@ -239,6 +261,7 @@ runs:
       id: mise-config
       shell: bash
       env:
+        MISE_ENV_INPUT: ${{ inputs.mise_env }}
         MISE_TOML_INPUT: ${{ inputs.mise_toml }}
         TOOL_VERSIONS_INPUT: ${{ inputs.tool_versions }}
         WORKDIR: ${{ inputs.working_directory }}
@@ -253,6 +276,14 @@ runs:
         cd "${WORKDIR:-.}"
         digest=$( {
           printf '%s\n%s\n%s\n' "$MISE_TOML_INPUT" "$TOOL_VERSIONS_INPUT" "$INSTALL_INPUTS"
+          if [[ -n "$MISE_ENV_INPUT" ]]; then
+            printf 'mise_env=%s\n' "$MISE_ENV_INPUT"
+            IFS=',' read -ra mise_envs <<< "$MISE_ENV_INPUT"
+            for env_name in "${mise_envs[@]}"; do
+              cat "mise.${env_name}.toml" "mise.${env_name}.local.toml" ".mise.${env_name}.toml" \
+                  ".mise/config.${env_name}.toml" ".config/mise/config.${env_name}.toml" 2>/dev/null || true
+            done
+          fi
           cat mise.toml mise.lock mise.local.toml .mise.toml .mise/config.toml \
               .config/mise/config.toml .tool-versions 2>/dev/null || true
         } | sha256sum | cut -d' ' -f1)
@@ -314,7 +345,7 @@ runs:
 
     - name: Install mise tools
       id: mise
-      uses: step-security/mise-action@a225bbd7c202ddf57dd76dff22bb7992f6314173 # v5.1.2
+      uses: step-security/mise-action@0b7e97d1c09b90582cd9b8298da4c13f6b273d5b # v5.3.0
       with:
         cache: false
         add_shims_to_path: ${{ inputs.add_shims_to_path }}
@@ -329,7 +360,9 @@ runs:
         install: ${{ inputs.install }}
         install_args: ${{ inputs.install_args }}
         log_level: ${{ inputs.log_level }}
+        mise_env: ${{ inputs.mise_env }}
         mise_toml: ${{ inputs.mise_toml }}
+        monorepo: ${{ inputs.monorepo }}
         persist_github_token: ${{ inputs.persist_github_token }}
         plugins: ${{ inputs.plugins }}
         reshim: ${{ inputs.reshim }}

@@ -22,7 +22,7 @@ Inputs use the same names as [`step-security/mise-action`](https://github.com/st
 `with:` block written for it works here, apart from the inputs listed under [Not supported](#not-supported).
 
 The point of this wrapper is its S3 cache, keyed on the runner OS, the mise version, the mise configuration files,
-`mise_toml`, `tool_versions`, `install`, `install_args`, `plugins` and the `bootstrap*` inputs. Jobs that install
+`mise_toml`, `mise_env` (and its `mise.<env>.toml` files), `tool_versions`, `install`, `install_args`, `plugins` and the `bootstrap*` inputs. Jobs that install
 different tool sets from the same configuration get different keys without setting `cache_key_prefix`.
 Restore keys never cross mise versions: tools installed by another mise version can be listed as installed
 while their binaries are missing from `PATH`. `step-security/mise-action` is always called with `cache: false`.
@@ -33,7 +33,7 @@ while their binaries are missing from `PATH`. `step-security/mise-action` is alw
 
 Passed through unchanged, with the upstream default: `add_shims_to_path`, `bootstrap`, `bootstrap_args`,
 `bootstrap_skip`, `env`, `experimental`, `export_path`, `fetch_from_github`, `github_token`, `install`,
-`install_args`, `log_level`, `mise_toml`, `plugins`, `reshim`, `sha256`, `tool_versions`,
+`install_args`, `log_level`, `mise_env`, `mise_toml`, `monorepo`, `plugins`, `reshim`, `sha256`, `tool_versions`,
 `working_directory`.
 
 Passed through with a different default:
@@ -63,6 +63,9 @@ Setting any of these fails the job with the reason:
 | `cache_key` | The wrapper builds its own S3 cache key; use cache_key_prefix. |
 | `cache_save` | The wrapper always saves its S3 cache. |
 | `cache_save_post` | The wrapper always saves its S3 cache in the post step. |
+| `cache_max_age_days` | Upstream caching is always disabled; the wrapper manages its own S3 cache. |
+| `cache_restore_retry_budget` | Upstream caching is always disabled; the wrapper manages its own S3 cache. |
+| `cache_save_retry_budget` | Upstream caching is always disabled; the wrapper manages its own S3 cache. |
 | `install_dir` | Deprecated upstream. |
 | `minimum_release_age` | The wrapper pins the mise version, so upstream ignores it. |
 | `mise_dir` | The wrapper's cache and integrity checks rely on the default mise directory. |
