@@ -262,6 +262,7 @@ runs:
       shell: bash
       env:
         MISE_ENV_INPUT: ${{ inputs.mise_env }}
+        MONOREPO_INPUT: ${{ inputs.monorepo }}
         MISE_TOML_INPUT: ${{ inputs.mise_toml }}
         TOOL_VERSIONS_INPUT: ${{ inputs.tool_versions }}
         WORKDIR: ${{ inputs.working_directory }}
@@ -276,12 +277,17 @@ runs:
         cd "${WORKDIR:-.}"
         digest=$( {
           printf '%s\n%s\n%s\n' "$MISE_TOML_INPUT" "$TOOL_VERSIONS_INPUT" "$INSTALL_INPUTS"
+          if [[ "$MONOREPO_INPUT" != "true" ]]; then
+            printf 'monorepo=%s\n' "$MONOREPO_INPUT"
+          fi
           if [[ -n "$MISE_ENV_INPUT" ]]; then
             printf 'mise_env=%s\n' "$MISE_ENV_INPUT"
             IFS=',' read -ra mise_envs <<< "$MISE_ENV_INPUT"
             for env_name in "${mise_envs[@]}"; do
-              cat "mise.${env_name}.toml" "mise.${env_name}.local.toml" ".mise.${env_name}.toml" \
-                  ".mise/config.${env_name}.toml" ".config/mise/config.${env_name}.toml" 2>/dev/null || true
+              cat "mise.${env_name}.toml" "mise.${env_name}.local.toml" "mise.${env_name}.lock" \
+                  ".mise.${env_name}.toml" ".mise.${env_name}.local.toml" "mise/config.${env_name}.toml" \
+                  ".mise/config.${env_name}.toml" ".config/mise.${env_name}.toml" \
+                  ".config/mise/config.${env_name}.toml" 2>/dev/null || true
             done
           fi
           cat mise.toml mise.lock mise.local.toml .mise.toml .mise/config.toml \
