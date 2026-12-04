@@ -43,9 +43,9 @@ unsupported:
   cache_max_age_days: Upstream caching is always disabled; the wrapper manages its own S3 cache.
   cache_key: The wrapper builds its own S3 cache key; use cache_key_prefix.
   cache_restore_retry_budget: Upstream caching is always disabled; the wrapper manages its own S3 cache.
-  cache_save: The wrapper always saves its S3 cache.
+  cache_save: The wrapper saves its S3 cache whenever cache is true; set cache to false to skip it.
   cache_save_retry_budget: Upstream caching is always disabled; the wrapper manages its own S3 cache.
-  cache_save_post: The wrapper always saves its S3 cache in the post step.
+  cache_save_post: The wrapper saves its S3 cache in the post step whenever cache is true; set cache to false to skip it.
   install_dir: Deprecated upstream.
   minimum_release_age: The wrapper pins the mise version, so upstream ignores it.
   mise_dir: The wrapper's cache relies on the default mise directory.

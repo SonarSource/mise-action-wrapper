@@ -75,8 +75,8 @@ Setting any of these fails the job with the reason:
 |-------|--------|
 | `auto_update` | The wrapper pins the mise version. |
 | `cache_key` | The wrapper builds its own S3 cache key; use cache_key_prefix. |
-| `cache_save` | The wrapper always saves its S3 cache. |
-| `cache_save_post` | The wrapper always saves its S3 cache in the post step. |
+| `cache_save` | The wrapper saves its S3 cache whenever cache is true; set cache to false to skip it. |
+| `cache_save_post` | The wrapper saves its S3 cache in the post step whenever cache is true; set cache to false to skip it. |
 | `cache_max_age_days` | Upstream caching is always disabled; the wrapper manages its own S3 cache. |
 | `cache_restore_retry_budget` | Upstream caching is always disabled; the wrapper manages its own S3 cache. |
 | `cache_save_retry_budget` | Upstream caching is always disabled; the wrapper manages its own S3 cache. |

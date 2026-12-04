@@ -121,13 +121,13 @@ inputs:
     description: "Not supported by the wrapper: Upstream caching is always disabled."
     required: false
   cache_save:
-    description: "Not supported by the wrapper: The wrapper always saves its S3 cache."
+    description: "Not supported by the wrapper: The wrapper saves its S3 cache whenever cache is true; set cache to false to skip it."
     required: false
   cache_save_retry_budget:
     description: "Not supported by the wrapper: Upstream caching is always disabled."
     required: false
   cache_save_post:
-    description: "Not supported by the wrapper: The wrapper always saves its S3 cache in the post step."
+    description: "Not supported by the wrapper: The wrapper saves its S3 cache in the post step whenever cache is true; set cache to false to skip it."
     required: false
   install_dir:
     description: "Not supported by the wrapper: Deprecated upstream."
@@ -207,8 +207,8 @@ runs:
         reject cache_max_age_days "$IN_CACHE_MAX_AGE_DAYS" "is not supported: upstream caching is always disabled; the wrapper manages its own S3 cache."
         reject cache_restore_retry_budget "$IN_CACHE_RESTORE_RETRY_BUDGET" "is not supported: upstream caching is always disabled; the wrapper manages its own S3 cache."
         reject cache_save_retry_budget "$IN_CACHE_SAVE_RETRY_BUDGET" "is not supported: upstream caching is always disabled; the wrapper manages its own S3 cache."
-        reject cache_save "$IN_CACHE_SAVE" "is not supported: the wrapper always saves its S3 cache."
-        reject cache_save_post "$IN_CACHE_SAVE_POST" "is not supported: the wrapper always saves its S3 cache in the post step."
+        reject cache_save "$IN_CACHE_SAVE" "is not supported: the wrapper saves its S3 cache whenever cache is true; set cache to false to skip it."
+        reject cache_save_post "$IN_CACHE_SAVE_POST" "is not supported: the wrapper saves its S3 cache in the post step whenever cache is true; set cache to false to skip it."
         reject install_dir "$IN_INSTALL_DIR" "is not supported: deprecated upstream."
         reject minimum_release_age "$IN_MINIMUM_RELEASE_AGE" "is not supported: the wrapper pins the mise version, so upstream ignores it."
         reject mise_dir "$IN_MISE_DIR" "is not supported: the wrapper's cache relies on the default mise directory."
