@@ -64,7 +64,8 @@ class MiseCacheKeyTest(unittest.TestCase):
 
     def test_digest_is_stable(self):
         self.write(self.workspace / "mise.toml")
-        self.assertEqual(self.key()["digest"], self.key()["digest"])
+        first, second = self.key()["digest"], self.key()["digest"]
+        self.assertEqual(first, second)
 
     def test_digest_covers_root_config(self):
         self.write(self.workspace / "mise.toml")
