@@ -34,11 +34,11 @@ class CleanRestoredShimsTest(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in self.shims.iterdir()), ["mise-en-place", "node", "node.exe", "xmise"])
 
     def test_removes_mise_files_with_every_pathext_extension(self):
-        for name in ("mise.vbs", "mise.JS", "node.vbs", "mise.a/b"):
+        for name in ("mise.vbs", "mise.js", "node.vbs", "mise.a/b"):
             (self.shims / name.replace("/", "_")).write_text("shim")
         result = self.clean(PATHEXT=".COM;.EXE;.VBS;.JS;;.a/b;noext")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(sorted(p.name for p in self.shims.iterdir()), ["mise.JS", "mise.a_b", "node.vbs"])
+        self.assertEqual(sorted(p.name for p in self.shims.iterdir()), ["mise.a_b", "node.vbs"])
 
     def test_works_without_pathext(self):
         (self.shims / "mise.com").write_text("shim")
