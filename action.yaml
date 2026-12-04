@@ -307,6 +307,14 @@ runs:
         restore-keys: |
           ${{ inputs.cache_key_prefix }}-v3-${{ steps.mise-config.outputs.platform }}-${{ inputs.version }}-
 
+    - name: Remove mise from restored shims
+      if: inputs.cache == 'true'
+      shell: bash
+      env:
+        MISE_DATA_DIR: ${{ steps.mise-dir.outputs.dir }}
+      run: |
+        "${GITHUB_ACTION_PATH//\\//}/scripts/clean-restored-shims.sh"
+
     - name: Install mise tools
       id: mise
       uses: step-security/mise-action@0b7e97d1c09b90582cd9b8298da4c13f6b273d5b # v5.3.0

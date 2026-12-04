@@ -70,7 +70,7 @@ jobs:
 
       - name: Test the contract check
         working-directory: scripts
-        run: python3 -m unittest -v test_check_upstream_contract test_action_restore_order test_mise_cache_key
+        run: python3 -m unittest -v test_check_upstream_contract test_action_restore_order test_mise_cache_key test_clean_restored_shims
 
       - name: Check action.yaml against the pinned step-security/mise-action
         run: python3 scripts/check_upstream_contract.py
