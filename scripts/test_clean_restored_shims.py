@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import copy
 import os
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -47,6 +48,18 @@ class CleanRestoredShimsTest(unittest.TestCase):
         result = subprocess.run([str(SCRIPT)], env=env, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(list(self.shims.iterdir()), [])
+
+    def test_works_with_an_empty_pathext_on_every_available_bash(self):
+        (self.shims / "mise.com").write_text("shim")
+        for bash in ("/bin/bash", shutil.which("bash")):
+            if not bash or not os.access(bash, os.X_OK):
+                continue
+            with self.subTest(bash=bash):
+                (self.shims / "mise.com").write_text("shim")
+                env = {**os.environ, "MISE_DATA_DIR": str(self.data_dir), "PATHEXT": ""}
+                result = subprocess.run([bash, str(SCRIPT)], env=env, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(list(self.shims.iterdir()), [])
 
     def test_keeps_the_mise_binary_outside_shims(self):
         binary = self.data_dir / "bin" / "mise"
