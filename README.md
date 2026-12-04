@@ -36,8 +36,8 @@ get different keys without setting `cache_key_prefix`.
 On an exact miss, the most recent cache for the same platform and mise version is restored and `mise install` adds what
 is missing. Restore keys never cross mise versions: tools installed by another mise version can be listed as installed
 while their binaries are missing from `PATH`. `step-security/mise-action` is always called with `cache: false`, and it
-verifies a restored mise binary against the release checksums before running it, reinstalling it on mismatch. After a restore, any mise executable in the restored shims directory is removed, so later
-steps run the verified mise binary.
+verifies a restored mise binary against the release checksums before running it, reinstalling it on mismatch.
+After a restore, any mise executable in the restored shims directory is removed, so later steps run the verified mise binary.
 
 The cache is saved in the post step of a successful job, under the branch scope rules of `SonarSource/gh-action_cache`.
 Set `cache: false` to skip both restore and save, for example in release jobs; Vault and Repox are still configured.
