@@ -321,34 +321,6 @@ runs:
         restore-keys: |
           ${{ inputs.cache_key_prefix }}-v2-${{ runner.os }}-${{ inputs.version }}-
 
-    - name: Validate mise cache integrity
-      shell: bash
-      env:
-        MISE_VERSION: ${{ inputs.version }}
-      run: |
-        MISE_HOME="${MISE_DATA_DIR//\\//}"
-        if [[ "${RUNNER_OS}" == "Windows" ]]; then
-          MISE_BIN="${MISE_HOME}/bin/mise.exe"
-        else
-          MISE_BIN="${MISE_HOME}/bin/mise"
-        fi
-        # If the cache restore produced a broken mise directory, wipe it so mise-action
-        # installs cleanly instead of inheriting a partially-extracted state.
-        if [ -d "$MISE_HOME" ] && ! "$MISE_BIN" --version &>/dev/null; then
-          echo "Mise cache appears corrupt or incomplete — removing to force clean install."
-          rm -rf "$MISE_HOME"
-        fi
-        # If the cached mise binary version doesn't match the requested version, wipe it so
-        # mise-action downloads the correct version from the direct URL instead of calling
-        # `mise self-update` (which requires GitHub API access that may be blocked on private runners).
-        if [ -f "$MISE_BIN" ]; then
-          cached_version=$("$MISE_BIN" --version 2>/dev/null | awk '{print $1}' || echo unknown)
-          if [ "$cached_version" != "$MISE_VERSION" ]; then
-            echo "Cached mise $cached_version does not match requested $MISE_VERSION — removing to force clean install."
-            rm -rf "${MISE_HOME}/bin"
-          fi
-        fi
-
     - name: Install mise tools
       id: mise
       uses: step-security/mise-action@0b7e97d1c09b90582cd9b8298da4c13f6b273d5b # v5.3.0

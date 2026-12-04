@@ -6,7 +6,7 @@ This wrapper centralises:
 
 - Pinned `step-security/mise-action` and `mise` versions
 - S3-backed caching via [`SonarSource/gh-action_cache`](https://github.com/SonarSource/gh-action_cache)
-- Cache integrity validation (corrupt restore / version mismatch recovery)
+- Restored mise binaries are validated by `step-security/mise-action`, which reinstalls mise when needed
 - Repox authentication for mise backends (`pipx`, `uv`, `npm`, Maven)
 - Poetry short name forced onto `pipx:poetry` so installs go through Repox, not
   the vfox installer that contacts PyPI
