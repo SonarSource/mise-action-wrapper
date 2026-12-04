@@ -11,7 +11,7 @@ from test_action_restore_order import RESTORE_STEP, UPSTREAM, order_errors, step
 
 SCRIPT = ROOT / "scripts" / "clean-restored-shims.sh"
 CLEAN_STEP = "Remove mise from restored shims"
-MISE_NAMES = ("mise", "mise.exe", "mise.cmd", "mise.bat", "mise.ps1")
+MISE_NAMES = ("mise", "mise.exe", "mise.com", "mise.cmd", "mise.bat", "mise.ps1")
 
 
 class CleanRestoredShimsTest(unittest.TestCase):
@@ -22,8 +22,8 @@ class CleanRestoredShimsTest(unittest.TestCase):
         self.shims = self.data_dir / "shims"
         self.shims.mkdir(parents=True)
 
-    def clean(self, data_dir=None):
-        env = {**os.environ, "MISE_DATA_DIR": str(data_dir or self.data_dir)}
+    def clean(self, data_dir=None, **extra_env):
+        env = {**os.environ, "MISE_DATA_DIR": str(data_dir or self.data_dir), **extra_env}
         return subprocess.run([str(SCRIPT)], env=env, capture_output=True, text=True)
 
     def test_removes_only_mise_executables(self):
@@ -32,6 +32,21 @@ class CleanRestoredShimsTest(unittest.TestCase):
         result = self.clean()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(sorted(p.name for p in self.shims.iterdir()), ["mise-en-place", "node", "node.exe", "xmise"])
+
+    def test_removes_mise_files_with_every_pathext_extension(self):
+        for name in ("mise.vbs", "mise.JS", "node.vbs", "mise.a/b"):
+            (self.shims / name.replace("/", "_")).write_text("shim")
+        result = self.clean(PATHEXT=".COM;.EXE;.VBS;.JS;;.a/b;noext")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(sorted(p.name for p in self.shims.iterdir()), ["mise.JS", "mise.a_b", "node.vbs"])
+
+    def test_works_without_pathext(self):
+        (self.shims / "mise.com").write_text("shim")
+        env = {k: v for k, v in os.environ.items() if k != "PATHEXT"}
+        env["MISE_DATA_DIR"] = str(self.data_dir)
+        result = subprocess.run([str(SCRIPT)], env=env, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(list(self.shims.iterdir()), [])
 
     def test_keeps_the_mise_binary_outside_shims(self):
         binary = self.data_dir / "bin" / "mise"
