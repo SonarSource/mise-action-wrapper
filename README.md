@@ -6,7 +6,7 @@ This wrapper centralises:
 
 - Pinned `step-security/mise-action` and `mise` versions
 - S3-backed caching via [`SonarSource/gh-action_cache`](https://github.com/SonarSource/gh-action_cache)
-- Cache integrity validation (corrupt restore / version mismatch recovery)
+- Restored mise binaries are validated by `step-security/mise-action`, which reinstalls mise when needed
 - Repox authentication for mise backends (`pipx`, `uv`, `npm`, Maven)
 - Poetry short name forced onto `pipx:poetry` so installs go through Repox, not
   the vfox installer that contacts PyPI
@@ -21,13 +21,26 @@ This wrapper centralises:
 Inputs use the same names as [`step-security/mise-action`](https://github.com/step-security/mise-action), so a
 `with:` block written for it works here, apart from the inputs listed under [Not supported](#not-supported).
 
-The point of this wrapper is its S3 cache, keyed on the runner OS, the mise version, the mise configuration files,
-`mise_toml`, `mise_env` (and its `mise.<env>.toml` files), `tool_versions`, `install`, `install_args`, `plugins` and the
-`bootstrap*` inputs (and `monorepo` when it is not `true`).
+The point of this wrapper is its S3 cache. The key is made of:
+
+- the runner OS, CPU architecture, C library (`musl` on Alpine-like containers) and runner image (`ImageOS`, or
+  `self-hosted`), so tools built for one platform are never restored on another;
+- the mise version;
+- the mise configuration files that `step-security/mise-action` itself hashes (`mise.toml`, `mise.*.toml`, lock files,
+  `conf.d` fragments, `.tool-versions`, ...), in `working_directory` and every parent directory up to the workspace;
+- `MISE_ENV` (from `mise_env` or the job environment), `mise_toml`, `tool_versions`, `install`, `install_args`, `plugins`,
+  the `bootstrap*` inputs, and `monorepo` when it is not `true`.
+
 Config files of monorepo subprojects are not part of the key. Jobs that install different tool sets from the same configuration
 get different keys without setting `cache_key_prefix`.
-Restore keys never cross mise versions: tools installed by another mise version can be listed as installed
-while their binaries are missing from `PATH`. `step-security/mise-action` is always called with `cache: false`.
+On an exact miss, the most recent cache for the same platform and mise version is restored and `mise install` adds what
+is missing. Restore keys never cross mise versions: tools installed by another mise version can be listed as installed
+while their binaries are missing from `PATH`. `step-security/mise-action` is always called with `cache: false`, and it
+verifies a restored mise binary against the release checksums before running it, reinstalling it on mismatch.
+After a restore, any mise executable in the restored shims directory is removed, so later steps run the verified mise binary.
+
+The cache is saved in the post step of a successful job, under the branch scope rules of `SonarSource/gh-action_cache`.
+Set `cache: false` to skip both restore and save, for example in release jobs; Vault and Repox are still configured.
 
 ## Inputs
 
@@ -49,7 +62,7 @@ Passed through with a different default:
 
 | Input | Default | Description |
 |-------|---------|-------------|
-| `cache` | `true` | The S3 cache is always on. `false` fails the job; use `step-security/mise-action` directly for an uncached install |
+| `cache` | `true` | Restore and save mise tools with the S3 cache. `false` skips the cache; Vault and Repox are still configured |
 | `cache_key_prefix` | `mise` | Prefix of the S3 cache key |
 | `artifactory_reader_role` | _(auto)_ | Vault Artifactory role suffix (`public-reader` / `private-reader`) |
 | `repox_url` | `https://repox.jfrog.io` | Repox base URL |
@@ -63,14 +76,14 @@ Setting any of these fails the job with the reason:
 |-------|--------|
 | `auto_update` | The wrapper pins the mise version. |
 | `cache_key` | The wrapper builds its own S3 cache key; use cache_key_prefix. |
-| `cache_save` | The wrapper always saves its S3 cache. |
-| `cache_save_post` | The wrapper always saves its S3 cache in the post step. |
+| `cache_save` | The wrapper saves its S3 cache whenever cache is true; set cache to false to skip it. |
+| `cache_save_post` | The wrapper saves its S3 cache in the post step whenever cache is true; set cache to false to skip it. |
 | `cache_max_age_days` | Upstream caching is always disabled; the wrapper manages its own S3 cache. |
 | `cache_restore_retry_budget` | Upstream caching is always disabled; the wrapper manages its own S3 cache. |
 | `cache_save_retry_budget` | Upstream caching is always disabled; the wrapper manages its own S3 cache. |
 | `install_dir` | Deprecated upstream. |
 | `minimum_release_age` | The wrapper pins the mise version, so upstream ignores it. |
-| `mise_dir` | The wrapper's cache and integrity checks rely on the default mise directory. |
+| `mise_dir` | The wrapper's cache relies on the default mise directory. |
 | `wings_enabled` | Sends downloads through a third-party asset cache. |
 
 ## Outputs
@@ -98,7 +111,7 @@ instead of being ignored with a warning.
 v2 callers as it bumped `mise-version:` for v1 callers.
 
 The cache key now also covers `install`, `install_args`, `plugins` and the `bootstrap*` inputs, so expect one cache miss
-per job after upgrading.
+per job after upgrading. 2.2.0 adds the platform and more configuration files to the key, with the same one-time miss.
 
 ## Staying aligned with step-security/mise-action
 
