@@ -2,8 +2,8 @@
 name: Wrapper for step-security/mise-action
 author: SonarSource Engineering XP
 description: |
-  Wrapper for step-security/mise-action with S3-backed mise caching, cache integrity
-  checks, pinned versions, and Repox authentication for mise backends.
+  Wrapper for step-security/mise-action with S3-backed mise caching, pinned versions,
+  and Repox authentication for mise backends.
 branding:
   color: green
   icon: package
@@ -89,7 +89,7 @@ inputs:
     description: "The directory that mise runs in"
     required: false
   cache:
-    description: "The wrapper always uses its S3 cache. Accepts true for compatibility; false fails the job."
+    description: "Restore and save mise tools with the wrapper's S3 cache. false skips the cache; Vault and Repox are still configured."
     required: false
     default: "true"
   cache_key_prefix:
@@ -136,7 +136,7 @@ inputs:
     description: "Not supported by the wrapper: The wrapper pins the mise version, so upstream ignores it."
     required: false
   mise_dir:
-    description: "Not supported by the wrapper: The wrapper's cache and integrity checks rely on the default mise directory."
+    description: "Not supported by the wrapper: The wrapper's cache relies on the default mise directory."
     required: false
   wings_enabled:
     description: "Not supported by the wrapper: Sends downloads through a third-party asset cache."
@@ -198,8 +198,8 @@ runs:
             failed=1
           fi
         }
-        if [[ "$IN_CACHE" != "true" ]]; then
-          echo "::error title=mise-action-wrapper::Input cache must be true: this action exists for its S3 cache. Use step-security/mise-action directly for an uncached install."
+        if [[ "$IN_CACHE" != "true" && "$IN_CACHE" != "false" ]]; then
+          echo "::error title=mise-action-wrapper::Input cache must be true or false, got '$IN_CACHE'."
           failed=1
         fi
         reject auto_update "$IN_AUTO_UPDATE" "is not supported: the wrapper pins the mise version."
@@ -211,7 +211,7 @@ runs:
         reject cache_save_post "$IN_CACHE_SAVE_POST" "is not supported: the wrapper always saves its S3 cache in the post step."
         reject install_dir "$IN_INSTALL_DIR" "is not supported: deprecated upstream."
         reject minimum_release_age "$IN_MINIMUM_RELEASE_AGE" "is not supported: the wrapper pins the mise version, so upstream ignores it."
-        reject mise_dir "$IN_MISE_DIR" "is not supported: the wrapper's cache and integrity checks rely on the default mise directory."
+        reject mise_dir "$IN_MISE_DIR" "is not supported: the wrapper's cache relies on the default mise directory."
         reject wings_enabled "$IN_WINGS_ENABLED" "is not supported: sends downloads through a third-party asset cache."
         reject artifactory-reader-role "$IN_ARTIFACTORY_READER_ROLE" "was renamed to artifactory_reader_role in 2.0.0."
         reject cache-key-prefix "$IN_CACHE_KEY_PREFIX" "was renamed to cache_key_prefix in 2.0.0."
@@ -257,10 +257,13 @@ runs:
         # C:a_actions...). Slash-normalize is Git Bash convenience, not the fix.
         "${GITHUB_ACTION_PATH//\\//}/scripts/configure-repox-for-mise.sh"
 
-    - name: Compute mise config digest
+    - name: Compute mise cache key
       id: mise-config
+      if: inputs.cache == 'true'
       shell: bash
       env:
+        RUNNER_ARCH: ${{ runner.arch }}
+        RUNNER_OS: ${{ runner.os }}
         MISE_ENV_INPUT: ${{ inputs.mise_env }}
         MONOREPO_INPUT: ${{ inputs.monorepo }}
         MISE_TOML_INPUT: ${{ inputs.mise_toml }}
@@ -275,33 +278,15 @@ runs:
           ${{ inputs.bootstrap_args }}
       run: |
         cd "${WORKDIR:-.}"
-        digest=$( {
-          printf '%s\n%s\n%s\n' "$MISE_TOML_INPUT" "$TOOL_VERSIONS_INPUT" "$INSTALL_INPUTS"
-          if [[ "$MONOREPO_INPUT" != "true" ]]; then
-            printf 'monorepo=%s\n' "$MONOREPO_INPUT"
-          fi
-          if [[ -n "$MISE_ENV_INPUT" ]]; then
-            printf 'mise_env=%s\n' "$MISE_ENV_INPUT"
-            IFS=',' read -ra mise_envs <<< "$MISE_ENV_INPUT"
-            for env_name in "${mise_envs[@]}"; do
-              cat "mise.${env_name}.toml" "mise.${env_name}.local.toml" "mise.${env_name}.lock" \
-                  ".mise.${env_name}.toml" ".mise.${env_name}.local.toml" "mise/config.${env_name}.toml" \
-                  ".mise/config.${env_name}.toml" ".config/mise.${env_name}.toml" \
-                  ".config/mise/config.${env_name}.toml" 2>/dev/null || true
-            done
-          fi
-          cat mise.toml mise.lock mise.local.toml .mise.toml .mise/config.toml \
-              .config/mise/config.toml .tool-versions 2>/dev/null || true
-        } | sha256sum | cut -d' ' -f1)
-        echo "digest=$digest" >> "$GITHUB_OUTPUT"
+        "${GITHUB_ACTION_PATH//\\//}/scripts/mise-cache-key.sh" >> "$GITHUB_OUTPUT"
 
     - name: Resolve mise data directory
       id: mise-dir
       shell: bash
       run: |
         # step-security/mise-action and mise.exe use %LOCALAPPDATA%\mise on Windows, not
-        # ~/.local/share/mise. Export the same path so cache restore, integrity
-        # checks, and mise-action share one location.
+        # ~/.local/share/mise. Export the same path so cache restore and
+        # mise-action share one location.
         # Slash-normalize: this value is also gh-action_cache's path: input,
         # which is slash-sensitive on Windows.
         if [[ "${RUNNER_OS}" == "Windows" ]]; then
@@ -314,12 +299,13 @@ runs:
 
     - name: Restore mise tools cache
       id: cache
+      if: inputs.cache == 'true'
       uses: SonarSource/gh-action_cache@v1
       with:
         path: ${{ steps.mise-dir.outputs.dir }}
-        key: ${{ inputs.cache_key_prefix }}-v2-${{ runner.os }}-${{ inputs.version }}-${{ steps.mise-config.outputs.digest }}
+        key: ${{ inputs.cache_key_prefix }}-v3-${{ steps.mise-config.outputs.platform }}-${{ inputs.version }}-${{ steps.mise-config.outputs.digest }}
         restore-keys: |
-          ${{ inputs.cache_key_prefix }}-v2-${{ runner.os }}-${{ inputs.version }}-
+          ${{ inputs.cache_key_prefix }}-v3-${{ steps.mise-config.outputs.platform }}-${{ inputs.version }}-
 
     - name: Install mise tools
       id: mise

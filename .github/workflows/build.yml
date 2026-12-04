@@ -70,7 +70,7 @@ jobs:
 
       - name: Test the contract check
         working-directory: scripts
-        run: python3 -m unittest -v test_check_upstream_contract test_action_restore_order
+        run: python3 -m unittest -v test_check_upstream_contract test_action_restore_order test_mise_cache_key
 
       - name: Check action.yaml against the pinned step-security/mise-action
         run: python3 scripts/check_upstream_contract.py
@@ -94,6 +94,31 @@ jobs:
       - name: Validate the requested mise version is installed
         run: test "$(mise --version | awk '{print $1}')" = "2026.8.10"
 
+  cache-disabled:
+    runs-on: sonar-xs
+    name: Cache disabled
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - name: Install tools using mise wrapper without the S3 cache
+        id: mise
+        uses: ./
+        with:
+          cache: false
+          install_args: yq
+
+      - name: Validate tools were installed without the S3 cache
+        env:
+          CACHE_HIT: ${{ steps.mise.outputs.cache-hit }}
+        run: |
+          test "$CACHE_HIT" = false
+          test -n "${PIP_INDEX_URL:-}"
+          yq --version
+
   # Each step must fail in the input check. The job can reach Vault, so a step
   # that is not rejected succeeds and the assertion after it fails.
   rejected-inputs:
@@ -114,12 +139,12 @@ jobs:
           mise-version: 2026.8.15
           install: false
 
-      - name: Disabled cache
+      - name: Invalid cache value
         id: cache
         continue-on-error: true
         uses: ./
         with:
-          cache: false
+          cache: maybe
           install: false
 
       - name: Unsupported input
