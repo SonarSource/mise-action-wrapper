@@ -12,7 +12,7 @@ shims="${MISE_DATA_DIR//\\//}/shims"
 
 names=(mise mise.exe mise.com mise.cmd mise.bat mise.ps1)
 IFS=';' read -ra extensions <<<"$(printf '%s' "${PATHEXT:-}" | tr '[:upper:]' '[:lower:]')"
-for extension in "${extensions[@]}"; do
+for extension in ${extensions[@]+"${extensions[@]}"}; do
   if [[ "$extension" =~ ^\.[a-z0-9]+$ ]]; then
     names+=("mise$extension")
   fi
