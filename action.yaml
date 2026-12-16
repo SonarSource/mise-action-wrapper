@@ -101,9 +101,9 @@ inputs:
     required: false
     default: ""
   repox_url:
-    description: "URL for Repox."
+    description: "URL for Repox. Defaults to SaaS Repox (https://repox.jfrog.io) on GitHub-hosted runners and the production Edge (https://repox.sonar.build) on self-hosted runners. The Vault token path follows the URL."
     required: false
-    default: "https://repox.jfrog.io"
+    default: ${{ runner.environment == 'github-hosted' && 'https://repox.jfrog.io' || 'https://repox.sonar.build' }}
   vault_url:
     description: "URL of Vault used to fetch Artifactory credentials."
     required: false
@@ -234,14 +234,23 @@ runs:
           echo "ARTIFACTORY_READER_ROLE=private-reader" >> "$GITHUB_ENV"
         fi
 
+    # Edge nodes reject SaaS tokens: pick the Vault mount that matches the exact repox_url host.
+    - name: Resolve Repox token mount
+      id: repox-token
+      shell: bash
+      env:
+        REPOX_URL: ${{ inputs.repox_url }}
+      run: |
+        "${GITHUB_ACTION_PATH//\\//}/scripts/repox-token-mount.sh" >> "$GITHUB_OUTPUT"
+
     - name: Fetch Artifactory credentials
       id: secrets
       uses: SonarSource/vault-action-wrapper@v3
       with:
         url: ${{ inputs.vault_url }}
         secrets: |
-          development/artifactory/token/{REPO_OWNER_NAME_DASH}-${{ env.ARTIFACTORY_READER_ROLE }} username | ARTIFACTORY_USERNAME;
-          development/artifactory/token/{REPO_OWNER_NAME_DASH}-${{ env.ARTIFACTORY_READER_ROLE }} access_token | ARTIFACTORY_ACCESS_TOKEN;
+          development/${{ steps.repox-token.outputs.mount }}/token/{REPO_OWNER_NAME_DASH}-${{ env.ARTIFACTORY_READER_ROLE }} username | ARTIFACTORY_USERNAME;
+          development/${{ steps.repox-token.outputs.mount }}/token/{REPO_OWNER_NAME_DASH}-${{ env.ARTIFACTORY_READER_ROLE }} access_token | ARTIFACTORY_ACCESS_TOKEN;
 
     - name: Configure Repox for mise
       shell: bash
@@ -294,6 +303,15 @@ runs:
         else
           dir="${HOME}/.local/share/mise"
         fi
+        # The cache path reads env.MISE_DATA_DIR, so a different value set by the caller would cache the wrong directory.
+        # Normalize before comparing: backslashes, a leading ~ (env values are not tilde-expanded) and a trailing slash.
+        caller_dir="${MISE_DATA_DIR:-}"
+        caller_dir="${caller_dir//\\//}"
+        caller_dir="${caller_dir/#\~/${HOME//\\//}}"
+        if [[ -n "${caller_dir}" && "${caller_dir%/}" != "$dir" ]]; then
+          echo "::error title=mise-action-wrapper::MISE_DATA_DIR='${MISE_DATA_DIR}' is not supported: the wrapper's cache relies on the default mise directory (${dir})."
+          exit 1
+        fi
         echo "dir=${dir}" >> "$GITHUB_OUTPUT"
         echo "MISE_DATA_DIR=${dir}" >> "$GITHUB_ENV"
 
@@ -302,7 +320,9 @@ runs:
       if: inputs.cache == 'true'
       uses: SonarSource/gh-action_cache@v1
       with:
-        path: ${{ steps.mise-dir.outputs.dir }}
+        # env, not steps.mise-dir.outputs.dir: the cache post-step re-reads path, and step outputs are empty there
+        # when this action is nested two composite actions deep, so the save is skipped.
+        path: ${{ env.MISE_DATA_DIR }}
         key: ${{ inputs.cache_key_prefix }}-v3-${{ steps.mise-config.outputs.platform }}-${{ inputs.version }}-${{ steps.mise-config.outputs.digest }}
         restore-keys: |
           ${{ inputs.cache_key_prefix }}-v3-${{ steps.mise-config.outputs.platform }}-${{ inputs.version }}-
