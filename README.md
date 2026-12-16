@@ -65,7 +65,7 @@ Passed through with a different default:
 | `cache` | `true` | Restore and save mise tools with the S3 cache. `false` skips the cache; Vault and Repox are still configured |
 | `cache_key_prefix` | `mise` | Prefix of the S3 cache key |
 | `artifactory_reader_role` | _(auto)_ | Vault Artifactory role suffix (`public-reader` / `private-reader`) |
-| `repox_url` | `https://repox.jfrog.io` | Repox base URL |
+| `repox_url` | `https://repox.jfrog.io` on GitHub-hosted runners, `https://repox.sonar.build` (production Edge) on self-hosted runners | Repox base URL. The Vault token mount follows its exact host: `artifactory` for `repox.jfrog.io`, `artifactory-edge-prod` for `repox.sonar.build`, `artifactory-edge-dev` for `repox.dev.sonar.build`. Any other host fails the step |
 | `vault_url` | `https://vault.sonar.build` | Vault URL for credential fetch |
 
 ### Not supported
@@ -83,7 +83,7 @@ Setting any of these fails the job with the reason:
 | `cache_save_retry_budget` | Upstream caching is always disabled; the wrapper manages its own S3 cache. |
 | `install_dir` | Deprecated upstream. |
 | `minimum_release_age` | The wrapper pins the mise version, so upstream ignores it. |
-| `mise_dir` | The wrapper's cache relies on the default mise directory. |
+| `mise_dir` | The wrapper's cache relies on the default mise directory. A `MISE_DATA_DIR` set by the job to another directory fails for the same reason. |
 | `wings_enabled` | Sends downloads through a third-party asset cache. |
 
 ## Outputs
@@ -131,7 +131,9 @@ The wrapper always:
    mise’s default vfox plugin (which curls `install.python-poetry.org` and looks up `pypi.org/pypi/poetry/json`)
 4. Writes `~/.npmrc` for the npm backend
 5. Writes `~/.netrc` and `MISE_URL_REPLACEMENTS` so mise HTTP downloads from Maven Central go through Repox (`/maven2/` stripped to match
-   Artifactory layout)
+   Artifactory layout). Apache Maven distributions (`maven = "…"`, from `archive.apache.org`, `dlcdn.apache.org` or
+   `downloads.apache.org`) and their checksums are fetched from the same artifact on Maven Central through Repox
+   (`central/org/apache/maven/apache-maven/<version>/`), so a slow or unreachable Apache archive does not break `mise install`
 
 You do **not** need to run `config-pip` before mise for tools installed through mise (`pipx:`, `uv`, `poetry`, etc.). Keep using
 [`config-pip`](https://github.com/SonarSource/ci-github-actions/tree/master/config-pip) for `setup-python`, standalone `pip`, or `pipx` that

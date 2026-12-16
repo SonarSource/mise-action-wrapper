@@ -9,3 +9,6 @@ lockfile = true
 python = "3.13"
 poetry = "2.2.1"
 yq = "4.54.3"
+# Dogfood the Apache dist URL replacement: aqua:apache/maven downloads from archive.apache.org
+# unless the wrapper sends it to Repox.
+maven = "3.9.16"

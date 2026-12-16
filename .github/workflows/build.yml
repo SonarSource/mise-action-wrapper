@@ -70,7 +70,7 @@ jobs:
 
       - name: Test the contract check
         working-directory: scripts
-        run: python3 -m unittest -v test_check_upstream_contract test_action_restore_order test_mise_cache_key test_clean_restored_shims
+        run: python3 -m unittest -v test_check_upstream_contract test_action_restore_order test_mise_cache_key test_clean_restored_shims test_configure_repox_for_mise test_repox_token_mount
 
       - name: Check action.yaml against the pinned step-security/mise-action
         run: python3 scripts/check_upstream_contract.py
@@ -109,7 +109,8 @@ jobs:
         uses: ./
         with:
           cache: false
-          install_args: yq
+          # maven always downloads here, through the archive.apache.org → Repox rewrite.
+          install_args: yq maven
 
       - name: Validate tools were installed without the S3 cache
         env:
@@ -118,6 +119,7 @@ jobs:
           test "$CACHE_HIT" = false
           test -n "${PIP_INDEX_URL:-}"
           yq --version
+          test -x "$(mise which mvn)"
 
   # Each step must fail in the input check. The job can reach Vault, so a step
   # that is not rejected succeeds and the assertion after it fails.
@@ -164,6 +166,54 @@ jobs:
           test "$RENAMED" = failure
           test "$CACHE" = failure
           test "$UNSUPPORTED" = failure
+
+  # The cache post-step re-reads its path input. When the wrapper is nested two
+  # composite actions deep, step outputs are empty there and the save used to be
+  # skipped. A per-run prefix forces an exact miss here and an exact hit below.
+  nested-cache-save:
+    runs-on: sonar-xs
+    name: Nested cache save
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - name: Install yq through two nested composite actions
+        id: nested
+        uses: ./.github/test-actions/nested-outer
+        with:
+          cache_key_prefix: nested-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Validate the first run missed the cache
+        env:
+          CACHE_HIT: ${{ steps.nested.outputs.cache-hit }}
+        run: |
+          test "$CACHE_HIT" = false
+          yq --version
+
+  nested-cache-restore:
+    needs: nested-cache-save
+    runs-on: sonar-xs
+    name: Nested cache restore
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - name: Install yq through two nested composite actions
+        id: nested
+        uses: ./.github/test-actions/nested-outer
+        with:
+          cache_key_prefix: nested-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Validate the nested save was restored
+        env:
+          CACHE_HIT: ${{ steps.nested.outputs.cache-hit }}
+        run: test "$CACHE_HIT" = true
 
   # Dogfood the composite action on Windows. github.action_path uses backslashes
   # there, and interpolating it into a bash run: line fails.

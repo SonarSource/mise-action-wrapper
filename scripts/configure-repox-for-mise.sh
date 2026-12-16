@@ -58,10 +58,13 @@ configure_mise_url_replacements() {
   local replacements
 
   # Host-only replacement would keep /maven2 and 404 on Artifactory.
+  # The Apache dist rule sends aqua:apache/maven downloads (tarball and .sha512) to the same
+  # files on Maven Central, so they come from Repox instead of archive.apache.org.
   # See https://mise.jdx.dev/url-replacements.html
   replacements="$(jq -cn \
     --arg dest "${ARTIFACTORY_URL%/}/central/" \
     '{
+      "regex:^https://(archive|dlcdn|downloads)\\.apache\\.org/(dist/)?maven/maven-[0-9]+/([^/]+)/binaries/(apache-maven-[^/]+)$": ($dest + "org/apache/maven/apache-maven/$3/$4"),
       "regex:^https://(repo\\.maven\\.apache\\.org|repo1\\.maven\\.org)/maven2/": $dest
     }')"
 

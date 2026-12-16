@@ -1,0 +1,18 @@
+name: Nested wrapper (outer)
+description: CI fixture. Puts the wrapper two composite actions deep, like callers that wrap it in their own composite actions.
+inputs:
+  cache_key_prefix:
+    description: Passed to the wrapper.
+    required: true
+outputs:
+  cache-hit:
+    description: The wrapper's cache-hit output.
+    value: ${{ steps.inner.outputs.cache-hit }}
+runs:
+  using: composite
+  steps:
+    - name: Call the inner fixture
+      id: inner
+      uses: ./.github/test-actions/nested-inner
+      with:
+        cache_key_prefix: ${{ inputs.cache_key_prefix }}

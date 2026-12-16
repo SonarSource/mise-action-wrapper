@@ -1,0 +1,19 @@
+name: Nested wrapper (inner)
+description: CI fixture. Calls the wrapper from a composite action that is itself called from a composite action.
+inputs:
+  cache_key_prefix:
+    description: Passed to the wrapper.
+    required: true
+outputs:
+  cache-hit:
+    description: The wrapper's cache-hit output.
+    value: ${{ steps.mise.outputs.cache-hit }}
+runs:
+  using: composite
+  steps:
+    - name: Install yq using mise wrapper
+      id: mise
+      uses: ./
+      with:
+        cache_key_prefix: ${{ inputs.cache_key_prefix }}
+        install_args: yq
