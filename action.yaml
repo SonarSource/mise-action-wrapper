@@ -337,7 +337,7 @@ runs:
 
     - name: Install mise tools
       id: mise
-      uses: step-security/mise-action@0b7e97d1c09b90582cd9b8298da4c13f6b273d5b # v5.3.0
+      uses: step-security/mise-action@1ea2c048e3d69e11e4febe8f344b9f2ee81da07a # v5.6.0
       with:
         cache: false
         add_shims_to_path: ${{ inputs.add_shims_to_path }}
