@@ -4,11 +4,11 @@ lockfile = true
 # Dogfood: pipx:shellcheck-py is a PyPI package so CI exercises mise install through Repox.
 # aqua/github/asdf ShellCheck would skip that path.
 [tools]
-"pipx:shellcheck-py" = "0.10.0.1"
+"pipx:shellcheck-py" = "0.11.0.1"
 # Dogfood MISE_BACKENDS_POETRY: the `poetry` short name must resolve to pipx, not vfox.
 python = "3.13"
-poetry = "2.2.1"
-yq = "4.54.3"
+poetry = "2.5.3"
+yq = "4.55.1"
 # Dogfood the Apache dist URL replacement: aqua:apache/maven downloads from archive.apache.org
 # unless the wrapper sends it to Repox.
 maven = "3.9.16"
