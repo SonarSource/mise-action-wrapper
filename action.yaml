@@ -335,6 +335,45 @@ runs:
       run: |
         "${GITHUB_ACTION_PATH//\\//}/scripts/clean-restored-shims.sh"
 
+    # mise resolves a fuzzy request such as `node = "26"` to the newest installed match, so a restored cache would keep
+    # serving the release that was current when it was saved. Set up the verified mise binary only, install newer releases
+    # inside each requested range, then let the install step below resolve to them.
+    - name: Set up mise to refresh restored tools
+      id: mise-setup
+      if: inputs.cache == 'true' && inputs.install == 'true' && steps.cache.outputs.cache-matched-key != ''
+      continue-on-error: true
+      uses: step-security/mise-action@0b7e97d1c09b90582cd9b8298da4c13f6b273d5b # v5.3.0
+      with:
+        cache: false
+        install: false
+        env: false
+        export_path: false
+        add_shims_to_path: false
+        persist_github_token: false
+        experimental: ${{ inputs.experimental }}
+        fetch_from_github: ${{ inputs.fetch_from_github }}
+        github_token: ${{ inputs.github_token }}
+        log_level: ${{ inputs.log_level }}
+        mise_env: ${{ inputs.mise_env }}
+        mise_toml: ${{ inputs.mise_toml }}
+        plugins: ${{ inputs.plugins }}
+        sha256: ${{ inputs.sha256 }}
+        tool_versions: ${{ inputs.tool_versions }}
+        version: ${{ inputs.version }}
+        working_directory: ${{ inputs.working_directory }}
+
+    - name: Refresh restored tools
+      if: steps.mise-setup.outcome == 'success'
+      shell: bash
+      env:
+        INSTALL_ARGS: ${{ inputs.install_args }}
+        MISE_ENV: ${{ inputs.mise_env || env.MISE_ENV }}
+        MISE_GITHUB_TOKEN: ${{ inputs.github_token }}
+        WORKDIR: ${{ inputs.working_directory }}
+      run: |
+        cd "${WORKDIR:-.}"
+        "${GITHUB_ACTION_PATH//\\//}/scripts/refresh-restored-tools.sh"
+
     - name: Install mise tools
       id: mise
       uses: step-security/mise-action@0b7e97d1c09b90582cd9b8298da4c13f6b273d5b # v5.3.0

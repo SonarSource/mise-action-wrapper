@@ -70,7 +70,7 @@ jobs:
 
       - name: Test the contract check
         working-directory: scripts
-        run: python3 -m unittest -v test_check_upstream_contract test_action_restore_order test_mise_cache_key test_clean_restored_shims test_configure_repox_for_mise test_repox_token_mount
+        run: python3 -m unittest -v test_check_upstream_contract test_action_restore_order test_mise_cache_key test_clean_restored_shims test_configure_repox_for_mise test_repox_token_mount test_refresh_restored_tools
 
       - name: Check action.yaml against the pinned step-security/mise-action
         run: python3 scripts/check_upstream_contract.py
@@ -214,6 +214,70 @@ jobs:
         env:
           CACHE_HIT: ${{ steps.nested.outputs.cache-hit }}
         run: test "$CACHE_HIT" = true
+
+  # A fuzzy request restored from a cache saved for an older release must move to the newest release in range.
+  # The wrapper is checked out in a subdirectory so this repository's mise.toml and mise.lock stay out of the way.
+  stale-cache-save:
+    runs-on: sonar-xs
+    name: Stale cache save
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          path: wrapper
+
+      - name: Install an older yq release
+        id: mise
+        uses: ./wrapper
+        with:
+          cache_key_prefix: stale-${{ github.run_id }}-${{ github.run_attempt }}
+          mise_toml: |
+            [tools]
+            yq = "4.44.1"
+
+      - name: Validate the older release is installed
+        env:
+          CACHE_HIT: ${{ steps.mise.outputs.cache-hit }}
+        run: |
+          test "$CACHE_HIT" = false
+          yq --version | grep -F 'v4.44.1'
+
+  stale-cache-refresh:
+    needs: stale-cache-save
+    runs-on: sonar-xs
+    name: Stale cache refresh
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          path: wrapper
+
+      - name: Install yq 4.44 over the older cache
+        id: mise
+        uses: ./wrapper
+        with:
+          cache_key_prefix: stale-${{ github.run_id }}-${{ github.run_attempt }}
+          mise_toml: |
+            [tools]
+            yq = "4.44"
+
+      - name: Validate yq moved to the newest 4.44 release
+        env:
+          CACHE_HIT: ${{ steps.mise.outputs.cache-hit }}
+          VERSIONS: ${{ steps.mise.outputs.versions }}
+        run: |
+          test "$CACHE_HIT" = false
+          test -d "${MISE_DATA_DIR}/installs/yq/4.44.1"
+          latest=$(mise latest yq@4.44)
+          test "$latest" != 4.44.1
+          yq --version | grep -F "v${latest}"
+          test "$(yq -p=json -r '.yq[0].version' <<<"$VERSIONS")" = "$latest"
 
   # Dogfood the composite action on Windows. github.action_path uses backslashes
   # there, and interpolating it into a bash run: line fails.

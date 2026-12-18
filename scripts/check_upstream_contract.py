@@ -29,11 +29,21 @@ def norm(value):
     return str(value)
 
 
+def upstream_steps(wrapper):
+    return [s for s in wrapper["runs"]["steps"] if str(s.get("uses", "")).startswith(f"{UPSTREAM}@")]
+
+
 def mise_step(wrapper):
-    steps = [s for s in wrapper["runs"]["steps"] if str(s.get("uses", "")).startswith(f"{UPSTREAM}@")]
+    """The install step, id `mise`. The refresh setup step only installs the mise binary."""
+    steps = [s for s in upstream_steps(wrapper) if s.get("id") == "mise"]
     if len(steps) != 1:
-        raise SystemExit(f"expected exactly one {UPSTREAM} step in action.yaml, found {len(steps)}")
+        raise SystemExit(f"expected exactly one {UPSTREAM} step with id mise in action.yaml, found {len(steps)}")
     return steps[0]
+
+
+def check_pins(wrapper):
+    refs = {str(s["uses"]).split("@", 1)[1] for s in upstream_steps(wrapper)}
+    return [] if len(refs) == 1 else [f"every {UPSTREAM} step must use the same pin, found {sorted(refs)}"]
 
 
 def names(contract, key):
@@ -100,7 +110,8 @@ def check(wrapper, upstream, contract, runs_text):
     up_inputs = upstream.get("inputs") or {}
     inputs = wrapper.get("inputs") or {}
     step_with = mise_step(wrapper).get("with") or {}
-    return (check_classification(up_inputs, contract)
+    return (check_pins(wrapper)
+            + check_classification(up_inputs, contract)
             + check_declared(inputs, contract)
             + check_passthrough(step_with, up_inputs, contract)
             + check_defaults(inputs, up_inputs, contract)

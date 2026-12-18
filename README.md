@@ -39,6 +39,14 @@ while their binaries are missing from `PATH`. `step-security/mise-action` is alw
 verifies a restored mise binary against the release checksums before running it, reinstalling it on mismatch.
 After a restore, any mise executable in the restored shims directory is removed, so later steps run the verified mise binary.
 
+mise resolves a fuzzy request such as `node = "26"` to the newest installed match, so a restored cache would keep
+serving the release that was current when the cache was saved, even after a security fix. After a restore, the wrapper
+sets up the verified mise binary, runs `mise outdated --local` and installs the newest release in range of every
+restored tool that has one, before `mise install` runs. Tools whose config file has a mise lock file keep the locked
+version, and only the tools named in `install_args` are refreshed when it is set. A problem during this refresh only
+warns. On an exact cache hit the newer release is downloaded again on each run until the configuration changes; pin an
+exact version, or use a lock file, to avoid that download.
+
 The cache is saved in the post step of a successful job, under the branch scope rules of `SonarSource/gh-action_cache`.
 Set `cache: false` to skip both restore and save, for example in release jobs; Vault and Repox are still configured.
 

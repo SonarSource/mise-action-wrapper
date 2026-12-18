@@ -38,6 +38,7 @@ WRAPPER = {
     "runs": {
         "steps": [
             {
+                "id": "mise",
                 "uses": "step-security/mise-action@abc",
                 "with": {
                     "cache": False,
@@ -94,6 +95,16 @@ class CheckTest(unittest.TestCase):
         wrapper = copy.deepcopy(WRAPPER)
         wrapper["runs"]["steps"][0]["with"]["cache"] = "${{ inputs.cache }}"
         self.assertError("must be called with cache: false", wrapper=wrapper)
+
+    def test_setup_step_with_the_same_pin_passes(self):
+        wrapper = copy.deepcopy(WRAPPER)
+        wrapper["runs"]["steps"].insert(0, {"id": "mise-setup", "uses": "step-security/mise-action@abc", "with": {"install": "false"}})
+        self.assertEqual(self.errors(wrapper=wrapper), [])
+
+    def test_setup_step_with_another_pin_is_reported(self):
+        wrapper = copy.deepcopy(WRAPPER)
+        wrapper["runs"]["steps"].insert(0, {"id": "mise-setup", "uses": "step-security/mise-action@def", "with": {}})
+        self.assertError("must use the same pin", wrapper=wrapper)
 
     def test_undeclared_wrapper_input_is_reported(self):
         wrapper = copy.deepcopy(WRAPPER)
